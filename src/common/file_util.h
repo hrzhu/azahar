@@ -655,6 +655,12 @@ private:
     CORE_FILE* m_file = nullptr;
     int m_fd = -1;
     bool m_good = true;
+#ifdef __OHOS__
+    // dup(fd) shares the kernel open file description offset across handles.
+    // Track a per-IOFile logical offset and read via pread() for fd:// URIs.
+    bool m_is_fd_uri = false;
+    u64 m_fd_offset = 0;
+#endif
 #ifdef HAVE_LIBRETRO_VFS
     // pread() doesn't touch the file position, so it's safe alongside
     // concurrent fread/fwrite. Libretro VFS has no pread equivalent, so

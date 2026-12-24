@@ -156,6 +156,21 @@ static void StripTailDirSlashes(std::string& fname) {
 }
 
 #ifdef __OHOS__
+static bool HasSupportedOhosRomExtension(const std::string& file_name) {
+    if (file_name.empty() || file_name.find('/') != std::string::npos ||
+        file_name.find('\\') != std::string::npos) {
+        return false;
+    }
+    const std::size_t dot_pos = file_name.rfind('.');
+    if (dot_pos == std::string::npos || dot_pos == file_name.size() - 1) {
+        return false;
+    }
+    std::string ext = file_name.substr(dot_pos);
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return ext == ".3ds" || ext == ".cci" || ext == ".cxi" || ext == ".3dsx";
+}
+
 static bool TryParseOhosFdUri(const std::string& uri, int& out_fd) {
     if (!uri.starts_with("fd://")) {
         return false;
@@ -168,6 +183,12 @@ static bool TryParseOhosFdUri(const std::string& uri, int& out_fd) {
                      [](unsigned char c) { return std::isdigit(c) != 0; })) {
         return false;
     }
+    if (slash_pos != std::string::npos) {
+        const std::string file_name = rest.substr(slash_pos + 1);
+        if (!HasSupportedOhosRomExtension(file_name)) {
+            return false;
+        }
+    }
     out_fd = std::stoi(fd_str);
     return out_fd >= 0;
 }
@@ -175,10 +196,13 @@ static bool TryParseOhosFdUri(const std::string& uri, int& out_fd) {
 
 bool Exists(const std::string& filename) {
 #ifdef __OHOS__
-    int parsed_fd = -1;
-    if (TryParseOhosFdUri(filename, parsed_fd)) {
+    if (filename.starts_with("fd://")) {
+        int parsed_fd = -1;
+        if (!TryParseOhosFdUri(filename, parsed_fd)) {
+            return false;
+        }
         struct stat st{};
-        return ::fstat(parsed_fd, &st) == 0;
+        return ::fstat(parsed_fd, &st) == 0 && !S_ISDIR(st.st_mode);
     }
 #endif
     std::string copy(filename);
@@ -208,6 +232,11 @@ bool Exists(const std::string& filename) {
 }
 
 bool IsDirectory(const std::string& filename) {
+#ifdef __OHOS__
+    if (filename.starts_with("fd://")) {
+        return false;
+    }
+#endif
 
     std::string copy(filename);
     StripTailDirSlashes(copy);
@@ -536,8 +565,11 @@ bool Copy(const std::string& srcFilename, const std::string& destFilename) {
 
 u64 GetSize(const std::string& filename) {
 #ifdef __OHOS__
-    int parsed_fd = -1;
-    if (TryParseOhosFdUri(filename, parsed_fd)) {
+    if (filename.starts_with("fd://")) {
+        int parsed_fd = -1;
+        if (!TryParseOhosFdUri(filename, parsed_fd)) {
+            return 0;
+        }
         return GetSize(parsed_fd);
     }
 #endif
@@ -1316,6 +1348,10 @@ void IOFile::Swap(IOFile& other) noexcept {
     std::swap(m_file, other.m_file);
     std::swap(m_fd, other.m_fd);
     std::swap(m_good, other.m_good);
+#ifdef __OHOS__
+    std::swap(m_is_fd_uri, other.m_is_fd_uri);
+    std::swap(m_fd_offset, other.m_fd_offset);
+#endif
     std::swap(filename, other.filename);
     std::swap(openmode, other.openmode);
     std::swap(flags, other.flags);
@@ -1353,9 +1389,6 @@ bool IOFile::Open() {
             m_good = false;
             return false;
         }
-#ifdef __OHOS__
-        (void)::lseek(dup_fd, 0, SEEK_SET);
-#endif
 
         m_file = FDOPEN(dup_fd, openmode.c_str());
         if (!m_file) {
@@ -1364,6 +1397,10 @@ bool IOFile::Open() {
             return false;
         }
 
+#ifdef __OHOS__
+        m_is_fd_uri = true;
+        m_fd_offset = 0;
+#endif
         m_good = true;
         return true;
 #else
@@ -1470,6 +1507,10 @@ bool IOFile::Close() {
         m_good = false;
 
     m_file = nullptr;
+#ifdef __OHOS__
+    m_is_fd_uri = false;
+    m_fd_offset = 0;
+#endif
     return m_good;
 }
 
@@ -1481,6 +1522,32 @@ u64 IOFile::GetSize() const {
 }
 
 bool IOFile::Seek(s64 off, int origin) {
+#ifdef __OHOS__
+    if (m_is_fd_uri) {
+        if (!IsOpen()) {
+            m_good = false;
+            return false;
+        }
+        __int128 base = 0;
+        if (origin == SEEK_SET) {
+            base = 0;
+        } else if (origin == SEEK_CUR) {
+            base = static_cast<__int128>(m_fd_offset);
+        } else if (origin == SEEK_END) {
+            base = static_cast<__int128>(GetSize());
+        } else {
+            m_good = false;
+            return false;
+        }
+        const __int128 target = base + static_cast<__int128>(off);
+        if (target < 0 || target > static_cast<__int128>(std::numeric_limits<s64>::max())) {
+            m_good = false;
+            return false;
+        }
+        m_fd_offset = static_cast<u64>(target);
+        return m_good;
+    }
+#endif
     if (!IsOpen() || 0 != FSEEK(m_file, off, origin))
         m_good = false;
 
@@ -1488,6 +1555,11 @@ bool IOFile::Seek(s64 off, int origin) {
 }
 
 u64 IOFile::Tell() const {
+#ifdef __OHOS__
+    if (m_is_fd_uri) {
+        return IsOpen() ? m_fd_offset : std::numeric_limits<u64>::max();
+    }
+#endif
     if (IsOpen())
         return FTELL(m_file);
 
@@ -1512,6 +1584,44 @@ std::size_t IOFile::ReadImpl(void* data, std::size_t length, std::size_t elem_si
     }
 
     DEBUG_ASSERT(data != nullptr);
+
+#ifdef __OHOS__
+    if (m_is_fd_uri) {
+        if (elem_size == 0) {
+            return 0;
+        }
+        if (length > std::numeric_limits<std::size_t>::max() / elem_size) {
+            m_good = false;
+            return 0;
+        }
+        const std::size_t total_bytes = length * elem_size;
+        const int fd = fileno(m_file);
+        if (fd < 0) {
+            m_good = false;
+            return 0;
+        }
+        u8* out_ptr = static_cast<u8*>(data);
+        std::size_t bytes_read_total = 0;
+        while (bytes_read_total < total_bytes) {
+            const ssize_t rc = ::pread(
+                fd, out_ptr + bytes_read_total, total_bytes - bytes_read_total,
+                static_cast<off_t>(m_fd_offset + bytes_read_total));
+            if (rc < 0) {
+                if (errno == EINTR) {
+                    continue;
+                }
+                m_good = false;
+                break;
+            }
+            if (rc == 0) {
+                break;
+            }
+            bytes_read_total += static_cast<std::size_t>(rc);
+        }
+        m_fd_offset += bytes_read_total;
+        return bytes_read_total / elem_size;
+    }
+#endif
 
     std::size_t read = FREAD(data, elem_size, length, m_file);
     if (read != length) {
