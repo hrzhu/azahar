@@ -23,9 +23,16 @@
 #include "common/logging/log.h"
 
 namespace AudioCore {
+#ifdef __OHOS__
+std::unique_ptr<Sink> CreateOHAudioSink(std::string_view device_id);
+std::vector<std::string> ListOHAudioSinkDevices();
+#endif
 namespace {
 // sink_details is ordered in terms of desirability, with the best choice at the top.
 constexpr std::array sink_details = {
+#ifdef __OHOS__
+    SinkDetails{SinkType::OHAudio, "OHAudio", &CreateOHAudioSink, &ListOHAudioSinkDevices},
+#endif
 #ifdef HAVE_LIBRETRO
     SinkDetails{SinkType::LibRetro, "libretro",
                 [](std::string_view device_id) -> std::unique_ptr<Sink> {

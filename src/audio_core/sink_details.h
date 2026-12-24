@@ -23,6 +23,9 @@ enum class SinkType : u32 {
 #ifdef HAVE_LIBRETRO
     LibRetro = 5,
 #endif
+#ifdef __OHOS__
+    OHAudio = 6,
+#endif
 };
 
 struct SinkDetails {
