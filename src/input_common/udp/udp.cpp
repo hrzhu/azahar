@@ -97,11 +97,17 @@ void State::ReloadUDPClient() {
 }
 
 std::unique_ptr<State> Init() {
+#ifdef __OHOS__
+    // HarmonyOS NEXT offline single-player build runs without INTERNET permission;
+    // skip CemuhookUDP socket initialization cleanly.
+    return nullptr;
+#else
     try {
         return std::make_unique<State>();
     } catch (const std::exception& e) {
         LOG_ERROR(Input, "Failed to initialize CemuhookUDP: {}", e.what());
         return nullptr;
     }
+#endif
 }
 } // namespace InputCommon::CemuhookUDP

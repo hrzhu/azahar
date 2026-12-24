@@ -155,7 +155,32 @@ static void StripTailDirSlashes(std::string& fname) {
     fname.resize(i);
 }
 
+#ifdef __OHOS__
+static bool TryParseOhosFdUri(const std::string& uri, int& out_fd) {
+    if (!uri.starts_with("fd://")) {
+        return false;
+    }
+    const std::string rest = uri.substr(5);
+    const std::size_t slash_pos = rest.find('/');
+    const std::string fd_str = (slash_pos == std::string::npos) ? rest : rest.substr(0, slash_pos);
+    if (fd_str.empty() || fd_str.size() > 9 ||
+        !std::all_of(fd_str.begin(), fd_str.end(),
+                     [](unsigned char c) { return std::isdigit(c) != 0; })) {
+        return false;
+    }
+    out_fd = std::stoi(fd_str);
+    return out_fd >= 0;
+}
+#endif
+
 bool Exists(const std::string& filename) {
+#ifdef __OHOS__
+    int parsed_fd = -1;
+    if (TryParseOhosFdUri(filename, parsed_fd)) {
+        struct stat st{};
+        return ::fstat(parsed_fd, &st) == 0;
+    }
+#endif
     std::string copy(filename);
     StripTailDirSlashes(copy);
 
@@ -510,6 +535,12 @@ bool Copy(const std::string& srcFilename, const std::string& destFilename) {
 }
 
 u64 GetSize(const std::string& filename) {
+#ifdef __OHOS__
+    int parsed_fd = -1;
+    if (TryParseOhosFdUri(filename, parsed_fd)) {
+        return GetSize(parsed_fd);
+    }
+#endif
     if (!Exists(filename)) {
         LOG_ERROR(Common_Filesystem, "failed {}: No such file", filename);
         return 0;
@@ -557,6 +588,17 @@ u64 GetSize(const int fd) {
 }
 
 u64 GetSize(FILE* f) {
+#ifdef __OHOS__
+    if (f != nullptr) {
+        const int fd = fileno(f);
+        if (fd >= 0) {
+            file_stat_t buf{};
+            if (fstat(fd, &buf) == 0 && S_ISREG(buf.st_mode)) {
+                return static_cast<u64>(buf.st_size);
+            }
+        }
+    }
+#endif
     // can't use off_t here because it can be 32-bit
     u64 pos = FTELL(f);
     if (FSEEK(f, 0, SEEK_END) != 0) {
@@ -1288,6 +1330,13 @@ bool IOFile::Open() {
     if (filename.starts_with("fd://")) {
 
 #if !defined(HAVE_LIBRETRO_VFS)
+#ifdef __OHOS__
+        int fd = -1;
+        if (!TryParseOhosFdUri(filename, fd)) {
+            m_good = false;
+            return false;
+        }
+#else
         const std::string fd_str = filename.substr(5);
 
         // Check that fd_str is not empty and contains only digits
@@ -1297,12 +1346,16 @@ bool IOFile::Open() {
         }
 
         int fd = std::stoi(fd_str);
+#endif
 
         int dup_fd = DUP_FD(fd);
         if (dup_fd == -1) {
             m_good = false;
             return false;
         }
+#ifdef __OHOS__
+        (void)::lseek(dup_fd, 0, SEEK_SET);
+#endif
 
         m_file = FDOPEN(dup_fd, openmode.c_str());
         if (!m_file) {
