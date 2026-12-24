@@ -2,9 +2,11 @@
 // Licensed under GPLv2 or any later version
 // Refer to the misc/licenses/gplv2.txt file included.
 
+#include <exception>
 #include <mutex>
 #include <optional>
 #include <tuple>
+#include "common/logging/log.h"
 #include "common/param_package.h"
 #include "common/settings.h"
 #include "core/frontend/input.h"
@@ -95,6 +97,11 @@ void State::ReloadUDPClient() {
 }
 
 std::unique_ptr<State> Init() {
-    return std::make_unique<State>();
+    try {
+        return std::make_unique<State>();
+    } catch (const std::exception& e) {
+        LOG_ERROR(Input, "Failed to initialize CemuhookUDP: {}", e.what());
+        return nullptr;
+    }
 }
 } // namespace InputCommon::CemuhookUDP

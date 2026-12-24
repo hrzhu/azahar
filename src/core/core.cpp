@@ -806,6 +806,11 @@ void System::Shutdown(bool is_deserializing) {
 
     // Shutdown emulation session
     is_powered_on = false;
+    {
+        std::scoped_lock lock{signal_mutex};
+        current_signal = Signal::None;
+        signal_param = 0;
+    }
 
     gpu.reset();
     if (!is_deserializing) {
