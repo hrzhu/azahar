@@ -5,6 +5,10 @@
 // Include the vulkan platform specific header
 #if defined(ANDROID)
 #define VK_USE_PLATFORM_ANDROID_KHR
+#elif defined(__OHOS__)
+#ifndef VK_USE_PLATFORM_OHOS
+#define VK_USE_PLATFORM_OHOS
+#endif
 #elif defined(WIN32)
 #define VK_USE_PLATFORM_WIN32_KHR
 #elif defined(__APPLE__)
@@ -24,6 +28,10 @@
 #include "common/settings.h"
 #include "core/frontend/emu_window.h"
 #include "video_core/renderer_vulkan/vk_platform.h"
+
+#ifdef __OHOS__
+#include <vulkan/vulkan_ohos.h>
+#endif
 
 namespace Vulkan {
 
@@ -195,6 +203,31 @@ vk::SurfaceKHR CreateSurface(vk::Instance instance, const Frontend::EmuWindow& e
             UNREACHABLE();
         }
     }
+#elif defined(__OHOS__)
+    if (window_info.type == Frontend::WindowSystemType::OHOS) {
+        auto pfn_create_surface = reinterpret_cast<PFN_vkCreateSurfaceOHOS>(
+            VULKAN_HPP_DEFAULT_DISPATCHER.vkGetInstanceProcAddr(
+                static_cast<VkInstance>(instance), "vkCreateSurfaceOHOS"));
+        if (!pfn_create_surface) {
+            LOG_CRITICAL(Render_Vulkan, "Failed to resolve vkCreateSurfaceOHOS");
+            UNREACHABLE();
+        }
+        const VkSurfaceCreateInfoOHOS ohos_ci{
+            .sType = static_cast<VkStructureType>(1000685000), // VK_STRUCTURE_TYPE_SURFACE_CREATE_INFO_OHOS
+            .pNext = nullptr,
+            .flags = 0,
+            .window = reinterpret_cast<OHNativeWindow*>(window_info.render_surface),
+        };
+        VkSurfaceKHR raw_surface = VK_NULL_HANDLE;
+        const VkResult raw_res =
+            pfn_create_surface(static_cast<VkInstance>(instance), &ohos_ci, nullptr, &raw_surface);
+        if (raw_res != VK_SUCCESS) {
+            LOG_CRITICAL(Render_Vulkan, "Failed to initialize OHOS surface: {}",
+                         vk::to_string(static_cast<vk::Result>(raw_res)));
+            UNREACHABLE();
+        }
+        surface = vk::SurfaceKHR{raw_surface};
+    }
 #endif
 
     if (!surface) {
@@ -244,6 +277,10 @@ std::vector<const char*> GetInstanceExtensions(Frontend::WindowSystemType window
 #elif defined(VK_USE_PLATFORM_ANDROID_KHR)
     case Frontend::WindowSystemType::Android:
         extensions.push_back(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME);
+        break;
+#elif defined(__OHOS__)
+    case Frontend::WindowSystemType::OHOS:
+        extensions.push_back(VK_OHOS_SURFACE_EXTENSION_NAME);
         break;
 #endif
     default:

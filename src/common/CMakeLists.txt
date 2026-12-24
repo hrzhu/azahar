@@ -110,7 +110,7 @@ add_library(citra_common STATIC EXCLUDE_FROM_ALL
     zstd_compression.h
   )
 
-target_include_directories(citra_common PUBLIC ${CMAKE_BINARY_DIR}/src)
+target_include_directories(citra_common PUBLIC ${citra_BINARY_DIR}/src)
 
 if (UNIX AND NOT APPLE)
   target_sources(citra_common PRIVATE
@@ -180,4 +180,8 @@ if (USE_SYSTEM_XXHASH)
     target_link_libraries(citra_common PUBLIC xxhash)
 else()
     target_link_libraries(citra_common PUBLIC xxHash::xxhash)
+endif()
+
+if (CMAKE_SYSTEM_NAME STREQUAL "OHOS")
+    target_link_libraries(citra_common PRIVATE libhilog_ndk.z.so)
 endif()

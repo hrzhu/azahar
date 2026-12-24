@@ -117,7 +117,7 @@ public:
     }
 
     bool UseGeometryShaders() const {
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(__OHOS__)
         // Geometry shaders are extremely expensive on tilers to avoid them at all
         // cost even if it hurts accuracy somewhat. TODO: Make this an option
         return false;

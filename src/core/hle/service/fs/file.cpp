@@ -85,7 +85,11 @@ void File::Read(Kernel::HLERequestContext& ctx) {
     if (!allows_cache_reads) {
         auto& buffer = rp.PopMappedBuffer();
         IPC::RequestBuilder rb = rp.MakeBuilder(2, 2);
+#ifdef __OHOS__
+        std::unique_ptr<u8[]> data(new u8[length]);
+#else
         std::unique_ptr<u8[]> data = std::make_unique_for_overwrite<u8[]>(length);
+#endif
         const auto read = backend->Read(offset, length, data.get());
         if (read.Failed()) {
             rb.Push(read.Code());
@@ -131,7 +135,11 @@ void File::Read(Kernel::HLERequestContext& ctx) {
     // LOG_DEBUG(Service_FS, "cache={}, offset={}, length={}", cache_ready, offset, length);
     ctx.RunAsync(
         [this, async_data](Kernel::HLERequestContext& ctx) {
+#ifdef __OHOS__
+            async_data->data.reset(new u8[async_data->length]);
+#else
             async_data->data = std::make_unique_for_overwrite<u8[]>(async_data->length);
+#endif
             const auto read =
                 backend->Read(async_data->offset, async_data->length, async_data->data.get());
             if (read.Failed()) {

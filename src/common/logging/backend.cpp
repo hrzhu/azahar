@@ -229,9 +229,9 @@ public:
     void EnableForStacktrace() override {}
 };
 
-#ifdef ANDROID
+#if defined(ANDROID) || defined(__OHOS__)
 /**
- * Backend that writes to the Android logcat
+ * Backend that writes to the Android logcat / HarmonyOS HiLog
  */
 class LogcatBackend : public Backend {
 public:
@@ -491,9 +491,9 @@ private:
         lambda(static_cast<Backend&>(debugger_backend));
         lambda(static_cast<Backend&>(color_console_backend));
         lambda(static_cast<Backend&>(file_backend));
-#ifdef ANDROID
+#if defined(ANDROID) || defined(__OHOS__)
         lambda(static_cast<Backend&>(lc_backend));
-#endif // ANDROID
+#endif // ANDROID || __OHOS__
 #endif // HAVE_LIBRETRO
     }
 
@@ -538,7 +538,7 @@ private:
     DebuggerBackend debugger_backend{};
     ColorConsoleBackend color_console_backend{};
     FileBackend file_backend;
-#ifdef ANDROID
+#if defined(ANDROID) || defined(__OHOS__)
     LogcatBackend lc_backend{};
 #endif
 #ifdef HAVE_LIBRETRO

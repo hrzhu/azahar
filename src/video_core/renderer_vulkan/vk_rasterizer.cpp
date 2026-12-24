@@ -971,6 +971,10 @@ void RasterizerVulkan::SyncAndUploadLUTs() {
 
     std::size_t bytes_used = 0;
     auto [buffer, offset, invalidate] = texture_buffer.Map(max_size, sizeof(Common::Vec4f));
+#ifdef __OHOS__
+    auto* const mapped_buffer = buffer;
+    const auto mapped_offset = offset;
+#endif
 
     if (invalidate) {
         pica.proctex.table_dirty = pica.proctex.TableAllDirty;
@@ -979,11 +983,19 @@ void RasterizerVulkan::SyncAndUploadLUTs() {
     // helper function for SyncProcTexNoiseLUT/ColorMap/AlphaMap
     const auto sync_proctex_value_lut =
         [&](const std::array<Pica::PicaCore::ProcTex::ValueEntry, 128>& lut, int& lut_offset) {
+#ifdef __OHOS__
+            Common::Vec2f* new_data = reinterpret_cast<Common::Vec2f*>(mapped_buffer + bytes_used);
+#else
             Common::Vec2f* new_data = reinterpret_cast<Common::Vec2f*>(buffer + bytes_used);
+#endif
             for (u32 i = 0; i < lut.size(); i++) {
                 new_data[i] = {lut[i].ToFloat(), lut[i].DiffToFloat()};
             }
+#ifdef __OHOS__
+            lut_offset = static_cast<int>((mapped_offset + bytes_used) / sizeof(Common::Vec2f));
+#else
             lut_offset = static_cast<int>((offset + bytes_used) / sizeof(Common::Vec2f));
+#endif
             fs_data_dirty = true;
             bytes_used += lut.size() * sizeof(Common::Vec2f);
         };

@@ -9,6 +9,8 @@
 #include <windows.h>
 #elif defined(ANDROID)
 #include <android/log.h>
+#elif defined(__OHOS__)
+#include <hilog/log.h>
 #endif
 
 #include "common/assert.h"
@@ -138,6 +140,30 @@ void PrintMessageToLogcat([[maybe_unused]] const Entry& entry) {
         UNREACHABLE();
     }
     __android_log_print(android_log_priority, "CitraNative", "%s", str.c_str());
+#elif defined(__OHOS__)
+    const auto str = FormatLogMessage(entry);
+    LogLevel ohos_level = LOG_INFO;
+    switch (entry.log_level) {
+    case Level::Trace:
+    case Level::Debug:
+        ohos_level = LOG_DEBUG;
+        break;
+    case Level::Info:
+        ohos_level = LOG_INFO;
+        break;
+    case Level::Warning:
+        ohos_level = LOG_WARN;
+        break;
+    case Level::Error:
+        ohos_level = LOG_ERROR;
+        break;
+    case Level::Critical:
+        ohos_level = LOG_FATAL;
+        break;
+    case Level::Count:
+        UNREACHABLE();
+    }
+    OH_LOG_Print(LOG_APP, ohos_level, 0xD001, "AzaharCore", "%{public}s", str.c_str());
 #endif
 }
 } // namespace Common::Log

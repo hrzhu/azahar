@@ -28,6 +28,9 @@ enum class WindowSystemType : u8 {
     X11,
     Wayland,
     LibRetro,
+#ifdef __OHOS__
+    OHOS,
+#endif
 };
 
 struct Frame;
