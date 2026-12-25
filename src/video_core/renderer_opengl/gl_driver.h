@@ -39,6 +39,9 @@ enum class DriverBug {
     // On some Mali GPUs, the texture buffer size is small and has reduced performance
     // if the buffer is close to the maximum texture size
     SlowTextureBufferWithBigSize = 1 << 4,
+    // Huawei Maleoon OpenGL ES 3.2 drivers corrupt vertex outputs in the quaternion fix-up
+    // geometry shader stage.
+    BrokenGeometryShader = 1 << 5,
 };
 
 /**
@@ -102,6 +105,17 @@ public:
     /// Returns true if the implementation supports shader-defined clipping planes
     bool HasClipCullDistance() const {
         return clip_cull_distance;
+    }
+
+    /// Returns true if the fixed quaternion fix-up geometry shader should be used
+    bool UseGeometryShaders() const {
+#ifdef __OHOS__
+        // Geometry shaders are expensive on mobile TBDR GPUs and trigger vertex corruption on
+        // Huawei Maleoon OpenGL ES 3.2 drivers. Match Vulkan's __OHOS__ policy.
+        return false;
+#else
+        return !HasBug(DriverBug::BrokenGeometryShader);
+#endif
     }
 
     /// Returns true if the implementation supports (EXT/ARM)_shader_framebuffer_fetch

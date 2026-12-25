@@ -461,7 +461,7 @@ bool RasterizerOpenGL::SetupGeometryShader() {
     // Enable the quaternion fix-up geometry-shader only if we are actually doing per-fragment
     // lighting and care about proper quaternions. Otherwise just use standard vertex+fragment
     // shaders
-    if (regs.lighting.disable) {
+    if (!driver.UseGeometryShaders() || regs.lighting.disable) {
         curr_shader_manager->UseTrivialGeometryShader();
     } else {
         curr_shader_manager->UseFixedGeometryShader(regs);

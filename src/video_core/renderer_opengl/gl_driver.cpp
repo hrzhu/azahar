@@ -208,6 +208,11 @@ void Driver::FindBugs() {
             bugs |= DriverBug::SlowTextureBufferWithBigSize;
         }
     }
+
+    if (is_gles && (gpu_vendor.find("HUAWEI") != gpu_vendor.npos ||
+                    gpu_model.find("Maleoon") != gpu_model.npos)) {
+        bugs |= DriverBug::BrokenGeometryShader;
+    }
 }
 
 } // namespace OpenGL
