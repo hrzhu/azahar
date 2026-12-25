@@ -22,9 +22,17 @@
 #include "core/core.h"
 
 namespace AudioCore {
+#ifdef __OHOS__
+std::unique_ptr<Input> CreateOHOSBlowInput(Core::System& system, std::string_view device_id);
+std::vector<std::string> ListOHOSBlowInputDevices();
+#endif
 namespace {
 // input_details is ordered in terms of desirability, with the best choice at the top.
 constexpr std::array input_details = {
+#ifdef __OHOS__
+    InputDetails{InputType::OHOSBlow, "OHOS Virtual Blow", false, &CreateOHOSBlowInput,
+                 &ListOHOSBlowInputDevices},
+#endif
 #ifdef HAVE_LIBRETRO
     InputDetails{InputType::LibRetro, "Real Device (LibRetro)", true,
                  [](Core::System& system, std::string_view device_id) -> std::unique_ptr<Input> {
