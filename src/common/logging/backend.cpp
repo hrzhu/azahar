@@ -201,6 +201,24 @@ public:
         bytes_written = 0;
     }
 
+#ifdef __OHOS__
+    void Reopen(const std::string& filename) {
+        if (file) {
+            file->Flush();
+            file->Close();
+        }
+        auto old_filename = filename;
+        boost::replace_all(old_filename, ".txt", ".old.txt");
+
+        static_cast<void>(FileUtil::Delete(old_filename));
+        static_cast<void>(FileUtil::Rename(filename, old_filename));
+
+        file = std::make_unique<FileUtil::IOFile>(filename, "w", _SH_DENYWR);
+        bytes_written = 0;
+        enabled = true;
+    }
+#endif
+
 private:
     std::unique_ptr<FileUtil::IOFile> file;
     bool enabled = true;
@@ -310,6 +328,19 @@ public:
     static void Stop() {
         instance->StopBackendThread();
     }
+
+#ifdef __OHOS__
+    static void ReopenFileBackend(std::string_view log_file) {
+        if (!instance) {
+            return;
+        }
+        instance->StopBackendThread();
+        const auto& log_dir = FileUtil::GetUserPath(FileUtil::UserPath::LogDir);
+        void(FileUtil::CreateFullPath(log_dir));
+        instance->file_backend.Reopen(fmt::format("{}{}", log_dir, log_file));
+        instance->StartBackendThread();
+    }
+#endif
 
     Impl(const Impl&) = delete;
     Impl& operator=(const Impl&) = delete;
@@ -578,6 +609,14 @@ void Stop() {
         Impl::Stop();
     }
 }
+
+#ifdef __OHOS__
+void ReopenFileBackend(std::string_view log_file) {
+    if (logging_initialized) {
+        Impl::ReopenFileBackend(log_file.empty() ? LOG_FILE : log_file);
+    }
+}
+#endif
 
 void DisableLoggingInTests() {
     initialization_in_progress_suppress_logging = true;

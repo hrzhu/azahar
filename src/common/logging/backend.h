@@ -25,6 +25,11 @@ void Start();
 /// Explictily stops the logger thread and flushes the buffers
 void Stop();
 
+#ifdef __OHOS__
+/// Reopens the file logging backend under the updated FileUtil::UserPath::LogDir.
+void ReopenFileBackend(std::string_view log_file = "");
+#endif
+
 void DisableLoggingInTests();
 
 /**

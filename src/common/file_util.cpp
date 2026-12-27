@@ -1011,6 +1011,11 @@ std::unordered_map<UserPath, std::string> g_default_paths;
 } // namespace
 
 void SetUserPath(const std::string& path) {
+#ifdef __OHOS__
+    if (!path.empty() && CreateFullPath(path)) {
+        g_paths.clear();
+    }
+#endif
     std::string& user_path = g_paths[UserPath::UserDir];
 
     if (!path.empty() && CreateFullPath(path)) {
