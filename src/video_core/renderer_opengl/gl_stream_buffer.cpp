@@ -110,6 +110,7 @@ OhosRingFenceState* RegisterOhosRingState(const OGLStreamBuffer* owner, GLsizeip
 }
 
 OhosRingFenceState* FindOhosRingState(const OGLStreamBuffer* owner) {
+    std::scoped_lock lock(g_ohos_ring_mutex);
     for (auto& slot : g_ohos_ring_states) {
         if (slot.owner == owner) {
             return &slot;
@@ -152,7 +153,7 @@ OGLStreamBuffer::OGLStreamBuffer(Driver& driver, GLenum target, GLsizeiptr size,
             gl_target, 0, buffer_size, flags | (coherent ? 0 : GL_MAP_FLUSH_EXPLICIT_BIT)));
 #ifdef __OHOS__
     } else if (GLAD_GL_EXT_buffer_storage && glBufferStorageEXT != nullptr) {
-        while (glGetError() != GL_NO_ERROR) {
+        for (int drain_iter = 0; drain_iter < 32 && glGetError() != GL_NO_ERROR; ++drain_iter) {
         }
         // Prefer coherent persistent mapping on unified-memory mobile SoCs to eliminate per-draw
         // glFlushMappedBufferRange calls; gracefully fall back if rejected by the driver.

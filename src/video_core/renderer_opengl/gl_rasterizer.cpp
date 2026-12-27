@@ -985,6 +985,8 @@ void RasterizerOpenGL::SyncAndUploadLUTs() {
     glBindBuffer(GL_TEXTURE_BUFFER, texture_buffer.GetHandle());
     const auto [buffer, offset, invalidate] = texture_buffer.Map(max_size, sizeof(Common::Vec4f));
 #ifdef __OHOS__
+    // Workaround for OHOS NDK BiSheng Clang 15.0.4: structured bindings cannot be captured
+    // inside lambdas prior to Clang 16 (P1091R3). Keep these aliases for sync_proc_tex_value_lut.
     auto* const mapped_buffer = buffer;
     const auto mapped_offset = offset;
 #endif

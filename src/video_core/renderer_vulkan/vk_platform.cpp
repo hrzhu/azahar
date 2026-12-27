@@ -30,6 +30,7 @@
 #include "video_core/renderer_vulkan/vk_platform.h"
 
 #ifdef __OHOS__
+#include <stdexcept>
 #include <vulkan/vulkan_ohos.h>
 #endif
 
@@ -210,10 +211,12 @@ vk::SurfaceKHR CreateSurface(vk::Instance instance, const Frontend::EmuWindow& e
                 static_cast<VkInstance>(instance), "vkCreateSurfaceOHOS"));
         if (!pfn_create_surface) {
             LOG_CRITICAL(Render_Vulkan, "Failed to resolve vkCreateSurfaceOHOS");
-            UNREACHABLE();
+            throw std::runtime_error("Failed to resolve vkCreateSurfaceOHOS");
         }
+        // Azahar's vendored vulkan-headers shadows the OHOS NDK vulkan_core.h enum, so keep the
+        // official OHOS extension sType constant (VK_STRUCTURE_TYPE_SURFACE_CREATE_INFO_OHOS).
         const VkSurfaceCreateInfoOHOS ohos_ci{
-            .sType = static_cast<VkStructureType>(1000685000), // VK_STRUCTURE_TYPE_SURFACE_CREATE_INFO_OHOS
+            .sType = static_cast<VkStructureType>(1000685000),
             .pNext = nullptr,
             .flags = 0,
             .window = reinterpret_cast<OHNativeWindow*>(window_info.render_surface),
@@ -222,9 +225,11 @@ vk::SurfaceKHR CreateSurface(vk::Instance instance, const Frontend::EmuWindow& e
         const VkResult raw_res =
             pfn_create_surface(static_cast<VkInstance>(instance), &ohos_ci, nullptr, &raw_surface);
         if (raw_res != VK_SUCCESS) {
-            LOG_CRITICAL(Render_Vulkan, "Failed to initialize OHOS surface: {}",
-                         vk::to_string(static_cast<vk::Result>(raw_res)));
-            UNREACHABLE();
+            const std::string err = fmt::format(
+                "Failed to initialize OHOS Vulkan surface: {}",
+                vk::to_string(static_cast<vk::Result>(raw_res)));
+            LOG_CRITICAL(Render_Vulkan, "{}", err);
+            throw std::runtime_error(err);
         }
         surface = vk::SurfaceKHR{raw_surface};
     }

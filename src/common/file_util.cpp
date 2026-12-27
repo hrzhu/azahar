@@ -178,17 +178,20 @@ static bool TryParseOhosFdUri(const std::string& uri, int& out_fd) {
     }
     const std::string rest = uri.substr(5);
     const std::size_t slash_pos = rest.find('/');
-    const std::string fd_str = (slash_pos == std::string::npos) ? rest : rest.substr(0, slash_pos);
+    // Require explicit "/<fileName>" segment so every OHOS fd:// URI is validated against the
+    // supported ROM/CIA extension whitelist.
+    if (slash_pos == std::string::npos) {
+        return false;
+    }
+    const std::string fd_str = rest.substr(0, slash_pos);
     if (fd_str.empty() || fd_str.size() > 9 ||
         !std::all_of(fd_str.begin(), fd_str.end(),
                      [](unsigned char c) { return std::isdigit(c) != 0; })) {
         return false;
     }
-    if (slash_pos != std::string::npos) {
-        const std::string file_name = rest.substr(slash_pos + 1);
-        if (!HasSupportedOhosRomExtension(file_name)) {
-            return false;
-        }
+    const std::string file_name = rest.substr(slash_pos + 1);
+    if (!HasSupportedOhosRomExtension(file_name)) {
+        return false;
     }
     out_fd = std::stoi(fd_str);
     return out_fd >= 0;
@@ -1368,6 +1371,12 @@ bool IOFile::Open() {
 
 #if !defined(HAVE_LIBRETRO_VFS)
 #ifdef __OHOS__
+        // OHOS fd:// URIs are strictly read-only (reads use pread with per-IOFile logical offset).
+        if (openmode.find('w') != std::string::npos || openmode.find('a') != std::string::npos ||
+            openmode.find('+') != std::string::npos) {
+            m_good = false;
+            return false;
+        }
         int fd = -1;
         if (!TryParseOhosFdUri(filename, fd)) {
             m_good = false;
