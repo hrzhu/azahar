@@ -168,8 +168,8 @@ static bool HasSupportedOhosRomExtension(const std::string& file_name) {
     std::string ext = file_name.substr(dot_pos);
     std::transform(ext.begin(), ext.end(), ext.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return ext == ".3ds" || ext == ".cci" || ext == ".cxi" || ext == ".3dsx" || ext == ".cia" ||
-           ext == ".zcia" || ext == ".bcia";
+    return ext == ".3ds" || ext == ".cci" || ext == ".zcci" || ext == ".cxi" || ext == ".zcxi" ||
+           ext == ".3dsx" || ext == ".z3dsx" || ext == ".cia" || ext == ".zcia" || ext == ".bcia";
 }
 
 static bool TryParseOhosFdUri(const std::string& uri, int& out_fd) {
